@@ -22,7 +22,10 @@ export const types = {
     TOGGLE_REACTION_REQUEST: "TOGGLE_REACTION_REQUEST",
     TOGGLE_REACTION_SUCCESS: "TOGGLE_REACTION_SUCCESS",
     TOGGLE_REACTION_FAILURE: "TOGGLE_REACTION_FAILURE",
-    SET_TAG_FILTER: "SET_TAG_FILTER"
+    SET_TAG_FILTER: "SET_TAG_FILTER",
+    GET_RECOMMENDED_RESTAURANTS_REQUEST: "GET_RECOMMENDED_RESTAURANTS_REQUEST",
+    GET_RECOMMENDED_RESTAURANTS_SUCCESS: "GET_RECOMMENDED_RESTAURANTS_SUCCESS",
+    GET_RECOMMENDED_RESTAURANTS_FAILURE: "GET_RECOMMENDED_RESTAURANTS_FAILURE",
 }
 
 export const initialState = {
@@ -42,6 +45,7 @@ export const initialState = {
   successfulDelete: null,
   requestingReviews: false,
   tagFilter: null,
+  recommendationsByReviewId: {},
 };
 
 export default (state = initialState, action) => {
@@ -236,6 +240,48 @@ export default (state = initialState, action) => {
             }
         }
 
+        case types.GET_RECOMMENDED_RESTAURANTS_REQUEST: {
+            return {
+                ...state,
+                recommendationsByReviewId: {
+                    ...state.recommendationsByReviewId,
+                    [action.reviewId]: {
+                        restaurantIds: [],
+                        requesting: true,
+                        error: '',
+                    },
+                },
+            };
+        }
+
+        case types.GET_RECOMMENDED_RESTAURANTS_SUCCESS: {
+            return {
+                ...state,
+                recommendationsByReviewId: {
+                    ...state.recommendationsByReviewId,
+                    [action.reviewId]: {
+                        restaurantIds: action.restaurantIds,
+                        requesting: false,
+                        error: '',
+                    },
+                },
+            };
+        }
+
+        case types.GET_RECOMMENDED_RESTAURANTS_FAILURE: {
+            return {
+                ...state,
+                recommendationsByReviewId: {
+                    ...state.recommendationsByReviewId,
+                    [action.reviewId]: {
+                        restaurantIds: [],
+                        requesting: false,
+                        error: action.error,
+                    },
+                },
+            };
+        }
+
         default:
             return state;
   }
@@ -275,5 +321,8 @@ export const reviewsActions = {
         myReactions
     }),
     failedToggleReactionRequest: (error) => ({ type: types.TOGGLE_REACTION_FAILURE, error }),
-    setTagFilter: (tag) => ({ type: types.SET_TAG_FILTER, tag })
+    setTagFilter: (tag) => ({ type: types.SET_TAG_FILTER, tag }),
+    startGetRecommendedRestaurantsRequest: (reviewId) => ({ type: types.GET_RECOMMENDED_RESTAURANTS_REQUEST, reviewId }),
+    successfulGetRecommendedRestaurantsRequest: (reviewId, restaurantIds) => ({ type: types.GET_RECOMMENDED_RESTAURANTS_SUCCESS, reviewId, restaurantIds }),
+    failedGetRecommendedRestaurantsRequest: (reviewId, error) => ({ type: types.GET_RECOMMENDED_RESTAURANTS_FAILURE, reviewId, error }),
 }

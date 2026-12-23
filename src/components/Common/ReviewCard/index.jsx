@@ -1,6 +1,6 @@
 import { PropTypes } from 'prop-types';
 import { Link } from 'react-router-dom';
-import { Score, TagBadges } from '../';
+import { FrySpinner, Score, TagBadges } from '../';
 import { useSelector, useDispatch } from 'react-redux';
 import {
     PATH_ACCOUNT_REVIEWS,
@@ -38,6 +38,9 @@ const ReviewCard = ({ review, restaurant }) => {
     const displayReview = updatedReview ?? review;
     const reactionCounts = displayReview?.reactionCounts || {};
     const myReactions = displayReview?.myReactions || {};
+    const currentRestaurants = useSelector((state) => state.restaurantsReducer.currentRestaurants);
+    const recommendation = useSelector((state) => state.reviewsReducer.recommendationsByReviewId?.[review.reviewId]);
+    const canRecommend = Number(displayReview.score) >= 7;
 
     const editSave = useCallback(()=>{
         setIsEditModalOpen((prev)=>!prev);
@@ -46,6 +49,10 @@ const ReviewCard = ({ review, restaurant }) => {
     const deleteReview = useCallback(()=>{
         setIsDeleteModalOpen((prev)=>!prev);
     },[])
+
+    const onRecommend = useCallback(() => {
+        dispatch(reviewsActions.startGetRecommendedRestaurantsRequest(review.reviewId));
+    }, [dispatch, review.reviewId]);
 
     const onToggleReaction = useCallback((reactionType) => {
         if (!loggedIn || !idToken) {
@@ -128,7 +135,47 @@ const ReviewCard = ({ review, restaurant }) => {
                             <FaHeart color={myReactions.heart ? "#dc3545" : "#6c757d"} />
                             <span>{reactionCounts.heart ?? 0}</span>
                         </button>
+                        {canRecommend &&
+                            <button
+                                type="button"
+                                className="rounded-full border border-slate-300 bg-white px-3 py-1 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                                onClick={onRecommend}
+                            >
+                                Recommend
+                            </button>
+                        }
                     </div>
+                    {canRecommend && recommendation &&
+                        <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                            {recommendation.requesting && <FrySpinner />}
+                            {!recommendation.requesting && recommendation.error &&
+                                <p className="text-sm text-slate-600">No recommendations right now.</p>
+                            }
+                            {!recommendation.requesting && !recommendation.error && recommendation.restaurantIds.length === 0 &&
+                                <p className="text-sm text-slate-600">No recommendations right now.</p>
+                            }
+                            {!recommendation.requesting && !recommendation.error && recommendation.restaurantIds.length > 0 &&
+                                <ul className="space-y-2">
+                                    {recommendation.restaurantIds.map((restaurantId) => {
+                                        const recommendedRestaurant = currentRestaurants?.get(restaurantId);
+                                        return (
+                                            <li key={restaurantId}>
+                                                <Link
+                                                    className="font-semibold text-slate-900"
+                                                    to={`${PATH_RESTAURANT_REVIEWS}`.replace(PATH_VARIABLE_RESTAURANT_ID, restaurantId)}
+                                                >
+                                                    {recommendedRestaurant?.displayName?.text || restaurantId}
+                                                </Link>
+                                                {recommendedRestaurant?.formattedAddress &&
+                                                    <p className="text-sm text-slate-600">{recommendedRestaurant.formattedAddress}</p>
+                                                }
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            }
+                        </div>
+                    }
                     <TagBadges tags={updatedReview?.tags || review.tags} className="mt-2" />
                     {review.isoDateTime &&
                         <h6 className="mb-2 italic text-slate-500">

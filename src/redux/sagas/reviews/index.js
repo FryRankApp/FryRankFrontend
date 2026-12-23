@@ -3,7 +3,8 @@ import axios from 'axios';
 import _ from 'lodash';
 
 import { types, reviewsActions } from '../../reducers/reviews';
-import { BACKEND_SERVICE_PATH, AGGREGATE_INFORMATION_API_PATH, REVIEW_PROPERTY_ISO_DATE_TIME } from '../../../constants';
+import { restaurantsActions } from '../../reducers/restaurants';
+import { BACKEND_SERVICE_PATH, AGGREGATE_INFORMATION_API_PATH, RECOMMENDATIONS_API_PATH } from '../../../constants';
 
 const REVIEWS_API_PATH = `${BACKEND_SERVICE_PATH}/reviews`;
 const REVIEWS_LIMIT = 10;
@@ -110,10 +111,27 @@ export function* callToggleReaction({ reviewId, accountId, reactionType, shouldA
     }
 }
 
+export function* callGetRecommendedRestaurants({ reviewId }) {
+    try {
+        const { data } = yield axios.get(RECOMMENDATIONS_API_PATH, { params: { reviewId } });
+        const restaurantIds = data.restaurantIds || [];
+        yield put(reviewsActions.successfulGetRecommendedRestaurantsRequest(reviewId, restaurantIds));
+        if (restaurantIds.length > 0) {
+            yield put(restaurantsActions.startGetRestaurantsForIdsRequest(restaurantIds));
+        }
+    } catch (err) {
+        yield put(reviewsActions.failedGetRecommendedRestaurantsRequest(
+            reviewId,
+            err.response?.data?.message || err.message
+        ));
+    }
+}
+
 export default function* watchReviewsRequest() {
     yield takeEvery(types.GET_RESTAURANT_REVIEWS_REQUEST, callGetAllReviewsForRestaurant);
     yield takeEvery(types.GET_ACCOUNT_REVIEWS_REQUEST, callGetAllReviewsForAccount);
     yield takeEvery(types.CREATE_REVIEW_FOR_RESTAURANT_REQUEST, callCreateReviewForRestaurant);
     yield takeEvery(types.DELETE_REVIEW_FOR_RESTAURANT_REQUEST, callDeleteReviewForRestaurantRequest);
     yield takeEvery(types.TOGGLE_REACTION_REQUEST, callToggleReaction);
+    yield takeEvery(types.GET_RECOMMENDED_RESTAURANTS_REQUEST, callGetRecommendedRestaurants);
 }
